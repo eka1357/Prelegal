@@ -37,9 +37,10 @@ export default function Home() {
 
         <form className="animate-fade-in" onSubmit={(e) => e.preventDefault()}>
           <div className={styles.formGroup}>
-            <label className={styles.label}>Party A Name</label>
+            <label className={styles.label} htmlFor="partyAName">Party A Name</label>
             <input
               type="text"
+              id="partyAName"
               name="partyAName"
               value={formData.partyAName}
               onChange={handleChange}
@@ -49,9 +50,10 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Party A Address</label>
+            <label className={styles.label} htmlFor="partyAAddress">Party A Address</label>
             <input
               type="text"
+              id="partyAAddress"
               name="partyAAddress"
               value={formData.partyAAddress}
               onChange={handleChange}
@@ -60,9 +62,10 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Party B Name</label>
+            <label className={styles.label} htmlFor="partyBName">Party B Name</label>
             <input
               type="text"
+              id="partyBName"
               name="partyBName"
               value={formData.partyBName}
               onChange={handleChange}
@@ -72,9 +75,10 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Party B Address</label>
+            <label className={styles.label} htmlFor="partyBAddress">Party B Address</label>
             <input
               type="text"
+              id="partyBAddress"
               name="partyBAddress"
               value={formData.partyBAddress}
               onChange={handleChange}
@@ -83,9 +87,10 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Effective Date</label>
+            <label className={styles.label} htmlFor="effectiveDate">Effective Date</label>
             <input
               type="date"
+              id="effectiveDate"
               name="effectiveDate"
               value={formData.effectiveDate}
               onChange={handleChange}
@@ -94,9 +99,10 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Governing State</label>
+            <label className={styles.label} htmlFor="governingState">Governing State</label>
             <input
               type="text"
+              id="governingState"
               name="governingState"
               value={formData.governingState}
               onChange={handleChange}
@@ -106,8 +112,9 @@ export default function Home() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label}>Purpose</label>
+            <label className={styles.label} htmlFor="purpose">Purpose</label>
             <textarea
+              id="purpose"
               name="purpose"
               value={formData.purpose}
               onChange={handleChange}
