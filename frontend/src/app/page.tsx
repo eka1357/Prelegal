@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import styles from "./page.module.css";
-import { Download, FileText, Printer } from "lucide-react";
+import { Download, FileText, Printer, Lock } from "lucide-react";
 
 export default function Home() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+
   const [formData, setFormData] = useState({
     partyAName: "Party A",
     partyAAddress: "123 Main St, City, State",
@@ -15,6 +20,46 @@ export default function Home() {
     governingState: "California",
   });
 
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      if (res.ok) {
+        setIsLoggedIn(true);
+      } else {
+        const data = await res.json();
+        setLoginError(data.detail || "Login failed");
+      }
+    } catch (err) {
+      setLoginError("Failed to connect to server");
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+    try {
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      if (res.ok) {
+        setIsLoggedIn(true);
+      } else {
+        const data = await res.json();
+        setLoginError(data.detail || "Signup failed");
+      }
+    } catch (err) {
+      setLoginError("Failed to connect to server");
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -23,6 +68,58 @@ export default function Home() {
   const handlePrint = () => {
     window.print();
   };
+
+  if (!isLoggedIn) {
+    return (
+      <main className={styles.main} style={{ justifyContent: "center", alignItems: "center" }}>
+        <div className={styles.sidebar} style={{ maxWidth: "400px", width: "100%", padding: "2rem" }}>
+          <div className="flex items-center justify-center gap-2 mb-6 text-center">
+            <Lock className="w-8 h-8" style={{ color: "var(--primary)" }} />
+            <h1 style={{ fontSize: "1.5rem" }}>Prelegal Platform</h1>
+          </div>
+          <p style={{ textAlign: "center", marginBottom: "1.5rem", color: "var(--text-secondary)" }}>
+            Please sign in to access your legal documents.
+          </p>
+          <form className="animate-fade-in" onSubmit={handleLogin}>
+            <div className={styles.formGroup}>
+              <label className={styles.label} htmlFor="email">Email Address</label>
+              <input
+                type="email"
+                id="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className={styles.input}
+                placeholder="you@example.com"
+                required
+              />
+            </div>
+            <div className={styles.formGroup}>
+              <label className={styles.label} htmlFor="password">Password</label>
+              <input
+                type="password"
+                id="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className={styles.input}
+                required
+              />
+            </div>
+            {loginError && (
+              <p style={{ color: "red", fontSize: "0.875rem", marginBottom: "1rem" }}>{loginError}</p>
+            )}
+            <div className={styles.actions} style={{ flexDirection: "column", gap: "0.5rem" }}>
+              <button type="submit" className={`${styles.button} ${styles.buttonPrimary}`} style={{ width: "100%" }}>
+                Log In
+              </button>
+              <button type="button" onClick={handleSignup} className={`${styles.button} ${styles.buttonSecondary}`} style={{ width: "100%" }}>
+                Sign Up
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className={styles.main}>
@@ -234,3 +331,4 @@ export default function Home() {
     </main>
   );
 }
+
