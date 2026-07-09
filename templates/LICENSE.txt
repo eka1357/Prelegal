@@ -1,0 +1,1 @@
+The markdown templates in this directory are sourced from CommonPaper and are licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) license.
