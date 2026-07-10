@@ -11,8 +11,14 @@ The user can carry out AI chat in order to establish what document they want and
 The available documents are covered in the catalog.json file in the project root, included here:
 
 @catalog.json
-
-The current implementation supports all 11 document types via AI chat with full user authentication and document persistence.
+**Current Status:**
+The foundation of the V1 project is complete:
+- Next.js frontend
+- FastAPI backend using `uv`
+- SQLite database with user signup and login implemented
+- Docker containerization (Dockerfile & docker-compose.yml)
+- Cross-platform start/stop scripts
+- A Mutual NDA Creator UI exists, but full AI chat and support for all 11 document types with document persistence is yet to be fully implemented.
 
 ## Development process
 
@@ -34,7 +40,7 @@ The entire project should be packaged into a Docker container.
 The backend should be in backend/ and be a uv project, using FastAPI.  
 The frontend should be in frontend/  
 The database should use SQLLite and be created from scratch each time the Docker container is brought up, allowing for a users table with sign up and sign in.  
-Consider statically building the frontend and serving it via FastAPI, if that will work.  
+The frontend is statically built and served via FastAPI.  
 There should be scripts in scripts/ for:  
 ```bash
 # Mac

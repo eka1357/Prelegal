@@ -6,6 +6,8 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine, Column, Integer, String
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 import bcrypt
+from litellm import completion
+from typing import List, Optional, Dict, Any
 
 # Database setup
 DATABASE_URL = "sqlite:///./prelegal.db"
@@ -63,6 +65,67 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     
     return {"message": "Login successful", "token": "fake-jwt-token"}
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+class ChatRequest(BaseModel):
+    messages: List[ChatMessage]
+
+class NDAFields(BaseModel):
+    partyAName: Optional[str] = None
+    partyAAddress: Optional[str] = None
+    partyBName: Optional[str] = None
+    partyBAddress: Optional[str] = None
+    effectiveDate: Optional[str] = None
+    purpose: Optional[str] = None
+    governingState: Optional[str] = None
+
+class ChatResponseData(BaseModel):
+    reply: str
+    nda_fields: NDAFields
+
+@app.post("/api/chat")
+async def chat_with_ai(request: ChatRequest):
+    system_prompt = {
+        "role": "system",
+        "content": (
+            "You are a helpful AI legal assistant drafting a Mutual Non-Disclosure Agreement (NDA). "
+            "Converse with the user to extract these fields: Party A Name, Party A Address, Party B Name, "
+            "Party B Address, Effective Date, Purpose, and Governing State. "
+            "Ask clarifying questions one or two at a time. Do not overwhelm the user. "
+            "Always output a JSON object with 'reply' (your response to the user) and 'nda_fields' (the current known values, leaving unknown fields as null)."
+        )
+    }
+    
+    messages = [system_prompt] + [{"role": m.role, "content": m.content} for m in request.messages]
+    
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        return {
+            "reply": "API key not set. Please set OPENROUTER_API_KEY in the environment.",
+            "nda_fields": {}
+        }
+        
+    try:
+        # We use litellm with response_format to ensure we get the JSON back
+        response = completion(
+            model="openrouter/openai/gpt-oss-120b",
+            messages=messages,
+            response_format=ChatResponseData
+        )
+        
+        content = response.choices[0].message.content
+        if isinstance(content, str):
+            import json
+            data = json.loads(content)
+            return data
+        else:
+            # If litellm parses it automatically
+            return content
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Mount frontend
 frontend_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend", "out")

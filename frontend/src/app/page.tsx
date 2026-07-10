@@ -11,14 +11,20 @@ export default function Home() {
   const [loginError, setLoginError] = useState("");
 
   const [formData, setFormData] = useState({
-    partyAName: "Party A",
-    partyAAddress: "123 Main St, City, State",
-    partyBName: "Party B",
-    partyBAddress: "456 Side St, City, State",
-    effectiveDate: new Date().toISOString().split("T")[0],
-    purpose: "discussing a potential business partnership",
-    governingState: "California",
+    partyAName: "",
+    partyAAddress: "",
+    partyBName: "",
+    partyBAddress: "",
+    effectiveDate: "",
+    purpose: "",
+    governingState: "",
   });
+
+  const [messages, setMessages] = useState<{role: string, content: string}[]>([
+    { role: "assistant", content: "Hi! I'm your AI legal assistant. Let's draft a Mutual Non-Disclosure Agreement. To start, who are the parties involved?" }
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,13 +66,46 @@ export default function Home() {
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const sendChatMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!chatInput.trim()) return;
+    
+    const newMessages = [...messages, { role: "user", content: chatInput }];
+    setMessages(newMessages);
+    setChatInput("");
+    setIsTyping(true);
+    
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: newMessages }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMessages([...newMessages, { role: "assistant", content: data.reply }]);
+        // Update formData with any non-null fields
+        const updatedFields = { ...formData };
+        if (data.nda_fields) {
+          for (const key of Object.keys(data.nda_fields)) {
+            if (data.nda_fields[key] !== null) {
+              updatedFields[key as keyof typeof formData] = data.nda_fields[key];
+            }
+          }
+          setFormData(updatedFields);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsTyping(false);
+    }
   };
 
   if (!isLoggedIn) {
@@ -127,110 +166,43 @@ export default function Home() {
         <div className={styles.header}>
           <div className="flex items-center gap-2 mb-2">
             <FileText className="w-6 h-6" style={{ color: "var(--primary)" }} />
-            <h1>Mutual NDA Setup</h1>
+            <h1>AI Document Setup</h1>
           </div>
-          <p>Fill in the details below to generate your document.</p>
+          <p>Chat with AI to generate your document.</p>
         </div>
 
-        <form className="animate-fade-in" onSubmit={(e) => e.preventDefault()}>
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="partyAName">Party A Name</label>
-            <input
-              type="text"
-              id="partyAName"
-              name="partyAName"
-              value={formData.partyAName}
-              onChange={handleChange}
-              className={styles.input}
-              placeholder="e.g., Acme Corp"
-            />
-          </div>
+        <div className="flex-1 overflow-y-auto mb-4 border rounded p-4 flex flex-col gap-3" style={{ maxHeight: '60vh', backgroundColor: '#f9f9f9', borderColor: '#eee' }}>
+          {messages.map((msg, idx) => (
+            <div key={idx} style={{ 
+              alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+              backgroundColor: msg.role === 'user' ? 'var(--primary)' : '#e5e7eb',
+              color: msg.role === 'user' ? 'white' : 'black',
+              padding: '0.75rem',
+              borderRadius: '0.5rem',
+              maxWidth: '85%'
+            }}>
+              {msg.content}
+            </div>
+          ))}
+          {isTyping && (
+            <div style={{ alignSelf: 'flex-start', backgroundColor: '#e5e7eb', padding: '0.75rem', borderRadius: '0.5rem' }}>
+              Typing...
+            </div>
+          )}
+        </div>
 
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="partyAAddress">Party A Address</label>
-            <input
-              type="text"
-              id="partyAAddress"
-              name="partyAAddress"
-              value={formData.partyAAddress}
-              onChange={handleChange}
-              className={styles.input}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="partyBName">Party B Name</label>
-            <input
-              type="text"
-              id="partyBName"
-              name="partyBName"
-              value={formData.partyBName}
-              onChange={handleChange}
-              className={styles.input}
-              placeholder="e.g., Globex Inc"
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="partyBAddress">Party B Address</label>
-            <input
-              type="text"
-              id="partyBAddress"
-              name="partyBAddress"
-              value={formData.partyBAddress}
-              onChange={handleChange}
-              className={styles.input}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="effectiveDate">Effective Date</label>
-            <input
-              type="date"
-              id="effectiveDate"
-              name="effectiveDate"
-              value={formData.effectiveDate}
-              onChange={handleChange}
-              className={styles.input}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="governingState">Governing State</label>
-            <input
-              type="text"
-              id="governingState"
-              name="governingState"
-              value={formData.governingState}
-              onChange={handleChange}
-              className={styles.input}
-              placeholder="e.g., California"
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="purpose">Purpose</label>
-            <textarea
-              id="purpose"
-              name="purpose"
-              value={formData.purpose}
-              onChange={handleChange}
-              className={styles.input}
-              rows={3}
-              style={{ resize: "vertical" }}
-            />
-          </div>
-
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              onClick={handlePrint}
-            >
-              <Printer className="w-4 h-4" />
-              Print / Save PDF
-            </button>
-          </div>
+        <form onSubmit={sendChatMessage} className="flex gap-2">
+          <input
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            className={styles.input}
+            placeholder="Type your message..."
+            style={{ flex: 1, marginBottom: 0 }}
+          />
+          <button type="submit" className={`${styles.button} ${styles.buttonPrimary}`} style={{ width: 'auto' }} disabled={isTyping}>
+            Send
+          </button>
         </form>
       </aside>
 
