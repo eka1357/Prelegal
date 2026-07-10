@@ -284,7 +284,23 @@ export default function Home() {
             <button className={`${styles.button} ${styles.buttonSecondary}`} style={{ width: "auto" }} onClick={saveDocument} disabled={!documentName}>
               Save Document
             </button>
-            <button className={`${styles.button} ${styles.buttonSecondary}`} style={{ width: "auto" }} onClick={() => window.print()}>
+            <button className={`${styles.button} ${styles.buttonSecondary}`} style={{ width: "auto" }} onClick={() => {
+              if (!documentName || !templateContent) return;
+              let contentToDownload = templateContent;
+              if (Object.keys(extractedFields).length > 0) {
+                contentToDownload += "\n\nExtracted Information:\n";
+                Object.entries(extractedFields).forEach(([key, val]) => {
+                  contentToDownload += `${key}: ${val}\n`;
+                });
+              }
+              const blob = new Blob([contentToDownload], { type: "text/plain" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `${documentName}.txt`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}>
               <Download className="w-4 h-4" />
               Download
             </button>

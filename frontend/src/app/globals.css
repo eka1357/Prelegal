@@ -2,21 +2,26 @@
 
 :root {
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #032147;
   
   --card-bg: #ffffff;
   --card-border: #e2e8f0;
   
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
+  --primary: #209dd7;
+  --primary-hover: #1b87b8;
   --primary-foreground: #ffffff;
-
+  
+  --purple-secondary: #753991;
+  --blue-primary: #209dd7;
+  --dark-navy: #032147;
+  --accent-yellow: #ecad0a;
+  
   --input-bg: #ffffff;
   --input-border: #cbd5e1;
-  --input-focus: #3b82f6;
+  --input-focus: #209dd7;
 
-  --text-muted: #64748b;
-  --text-dark: #1e293b;
+  --text-muted: #888888;
+  --text-dark: #032147;
 
   --success: #10b981;
   --danger: #ef4444;

@@ -12,6 +12,8 @@ WORKDIR /app
 
 # Copy backend files
 COPY backend/ ./backend/
+COPY catalog.json ./
+COPY templates/ ./templates/
 
 # Install dependencies
 RUN cd backend && uv sync

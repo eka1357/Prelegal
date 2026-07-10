@@ -79,19 +79,23 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
 def get_template(document_name: str):
     import json
     catalog_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "catalog.json")
-    with open(catalog_path, "r") as f:
+    with open(catalog_path, "r", encoding="utf-8") as f:
         catalog = json.load(f)
     
-    template_file = next((d["filename"] for d in catalog if d["name"] == document_name), None)
-    if not template_file:
+    template_files = [d["filename"] for d in catalog if d["name"] == document_name]
+    if not template_files:
         raise HTTPException(status_code=404, detail="Template not found")
         
-    template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
-    if os.path.exists(template_path):
-        with open(template_path, "r") as f:
-            content = f.read()
-        return {"content": content}
-    raise HTTPException(status_code=404, detail="Template file missing")
+    content_parts = []
+    for template_file in template_files:
+        template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
+        if os.path.exists(template_path):
+            with open(template_path, "r", encoding="utf-8") as f:
+                content_parts.append(f.read())
+        else:
+            raise HTTPException(status_code=404, detail=f"Template file {template_file} missing")
+            
+    return {"content": "\n\n".join(content_parts)}
 
 class SaveDocumentRequest(BaseModel):
     user_email: str
@@ -124,10 +128,14 @@ class ChatRequest(BaseModel):
     messages: List[ChatMessage]
     document_name: Optional[str] = None
 
+class ExtractedField(BaseModel):
+    key: str
+    value: str
+
 class ChatResponseData(BaseModel):
     reply: str
     document_name: Optional[str]
-    extracted_fields: Dict[str, str]
+    extracted_fields: List[ExtractedField]
 
 @app.post("/api/chat")
 async def chat_with_ai(request: ChatRequest):
@@ -135,7 +143,7 @@ async def chat_with_ai(request: ChatRequest):
     
     # Load catalog
     catalog_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "catalog.json")
-    with open(catalog_path, "r") as f:
+    with open(catalog_path, "r", encoding="utf-8") as f:
         catalog = json.load(f)
         
     catalog_info = json.dumps(catalog, indent=2)
@@ -150,12 +158,17 @@ async def chat_with_ai(request: ChatRequest):
     
     if request.document_name:
         # Load the template to know what fields to extract
-        template_file = next((d["filename"] for d in catalog if d["name"] == request.document_name), None)
-        if template_file:
-            template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
-            if os.path.exists(template_path):
-                with open(template_path, "r") as f:
-                    template_content = f.read()
+        template_files = [d["filename"] for d in catalog if d["name"] == request.document_name]
+        if template_files:
+            content_parts = []
+            for template_file in template_files:
+                template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
+                if os.path.exists(template_path):
+                    with open(template_path, "r", encoding="utf-8") as f:
+                        content_parts.append(f.read())
+            
+            if content_parts:
+                template_content = "\n\n".join(content_parts)
                 system_instruction += (
                     f"\n\nThe user has selected {request.document_name}. "
                     f"Here is the template:\n\n{template_content}\n\n"
@@ -181,7 +194,7 @@ async def chat_with_ai(request: ChatRequest):
     try:
         # We use litellm with response_format to ensure we get the JSON back
         response = completion(
-            model="openrouter/openai/gpt-oss-120b",
+            model="openrouter/openai/gpt-4o-mini",
             messages=messages,
             response_format=ChatResponseData
         )
@@ -190,10 +203,15 @@ async def chat_with_ai(request: ChatRequest):
         if isinstance(content, str):
             import json
             data = json.loads(content)
-            return data
         else:
             # If litellm parses it automatically
-            return content
+            data = content
+
+        # transform extracted_fields list to dict to match expected API response
+        if 'extracted_fields' in data and isinstance(data['extracted_fields'], list):
+            data['extracted_fields'] = {item['key']: item['value'] for item in data['extracted_fields'] if 'key' in item and 'value' in item}
+            
+        return data
             
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+backend/.venv
+backend/__pycache__
+backend/.pytest_cache
+backend/prelegal.db
+frontend/node_modules
+frontend/.next
+frontend/.swc

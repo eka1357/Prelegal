@@ -3,10 +3,15 @@ from fastapi.testclient import TestClient
 from main import app, get_db, Base, engine, SessionLocal
 from sqlalchemy.orm import sessionmaker
 
-# Setup a test database
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
-Base.metadata.create_all(bind=engine)
+# Setup a test database
+SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
+test_engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}, poolclass=StaticPool)
+TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+Base.metadata.create_all(bind=test_engine)
 
 def override_get_db():
     try:
@@ -31,3 +36,11 @@ def test_login():
 def test_login_wrong_password():
     response = client.post("/api/login", json={"email": "test@example.com", "password": "wrongpassword"})
     assert response.status_code == 400
+
+def test_get_template():
+    response = client.get("/api/template/Mutual-NDA")
+    assert response.status_code == 200
+    content = response.json()["content"]
+    assert "Mutual Non-Disclosure Agreement" in content
+    assert "Standard Terms" in content
+
