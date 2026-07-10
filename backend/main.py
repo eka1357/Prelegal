@@ -21,6 +21,14 @@ class User(Base):
     email = Column(String, unique=True, index=True)
     password_hash = Column(String)
 
+class Document(Base):
+    __tablename__ = "documents"
+    id = Column(Integer, primary_key=True, index=True)
+    user_email = Column(String, index=True) # Using email for simplicity in mapping to user
+    document_name = Column(String)
+    content = Column(String) # The generated text or JSON
+    created_at = Column(String)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Create tables
@@ -64,7 +72,49 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
     if not db_user or not bcrypt.checkpw(user.password.encode("utf-8"), db_user.password_hash.encode("utf-8")):
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     
-    return {"message": "Login successful", "token": "fake-jwt-token"}
+    # We will just return the email as token for this simple setup
+    return {"message": "Login successful", "token": user.email}
+
+@app.get("/api/template/{document_name}")
+def get_template(document_name: str):
+    import json
+    catalog_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "catalog.json")
+    with open(catalog_path, "r") as f:
+        catalog = json.load(f)
+    
+    template_file = next((d["filename"] for d in catalog if d["name"] == document_name), None)
+    if not template_file:
+        raise HTTPException(status_code=404, detail="Template not found")
+        
+    template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
+    if os.path.exists(template_path):
+        with open(template_path, "r") as f:
+            content = f.read()
+        return {"content": content}
+    raise HTTPException(status_code=404, detail="Template file missing")
+
+class SaveDocumentRequest(BaseModel):
+    user_email: str
+    document_name: str
+    content: str
+
+@app.post("/api/documents")
+def save_document(req: SaveDocumentRequest, db: Session = Depends(get_db)):
+    import datetime
+    doc = Document(
+        user_email=req.user_email,
+        document_name=req.document_name,
+        content=req.content,
+        created_at=datetime.datetime.now().isoformat()
+    )
+    db.add(doc)
+    db.commit()
+    return {"message": "Document saved successfully"}
+
+@app.get("/api/documents")
+def get_documents(user_email: str, db: Session = Depends(get_db)):
+    docs = db.query(Document).filter(Document.user_email == user_email).all()
+    return [{"id": d.id, "document_name": d.document_name, "content": d.content, "created_at": d.created_at} for d in docs]
 
 class ChatMessage(BaseModel):
     role: str
@@ -72,31 +122,51 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: List[ChatMessage]
-
-class NDAFields(BaseModel):
-    partyAName: Optional[str] = None
-    partyAAddress: Optional[str] = None
-    partyBName: Optional[str] = None
-    partyBAddress: Optional[str] = None
-    effectiveDate: Optional[str] = None
-    purpose: Optional[str] = None
-    governingState: Optional[str] = None
+    document_name: Optional[str] = None
 
 class ChatResponseData(BaseModel):
     reply: str
-    nda_fields: NDAFields
+    document_name: Optional[str]
+    extracted_fields: Dict[str, str]
 
 @app.post("/api/chat")
 async def chat_with_ai(request: ChatRequest):
+    import json
+    
+    # Load catalog
+    catalog_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "catalog.json")
+    with open(catalog_path, "r") as f:
+        catalog = json.load(f)
+        
+    catalog_info = json.dumps(catalog, indent=2)
+    
+    system_instruction = (
+        "You are a helpful AI legal assistant drafting legal agreements. "
+        f"You can generate the following documents:\n{catalog_info}\n\n"
+        "Engage with the user to figure out which document they need. "
+        "If they want an unsupported document, explain that we can't generate it, but offer the closest match from the catalog. "
+        "Once a document is selected, output its exact 'name' in the document_name field. "
+    )
+    
+    if request.document_name:
+        # Load the template to know what fields to extract
+        template_file = next((d["filename"] for d in catalog if d["name"] == request.document_name), None)
+        if template_file:
+            template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", template_file)
+            if os.path.exists(template_path):
+                with open(template_path, "r") as f:
+                    template_content = f.read()
+                system_instruction += (
+                    f"\n\nThe user has selected {request.document_name}. "
+                    f"Here is the template:\n\n{template_content}\n\n"
+                    "Your goal now is to converse with the user to extract the fields required by this template (usually denoted by [brackets]). "
+                    "Ask clarifying questions one or two at a time. Do not overwhelm the user. "
+                    "Output the extracted fields as key-value pairs in 'extracted_fields', keeping the keys short and descriptive."
+                )
+
     system_prompt = {
         "role": "system",
-        "content": (
-            "You are a helpful AI legal assistant drafting a Mutual Non-Disclosure Agreement (NDA). "
-            "Converse with the user to extract these fields: Party A Name, Party A Address, Party B Name, "
-            "Party B Address, Effective Date, Purpose, and Governing State. "
-            "Ask clarifying questions one or two at a time. Do not overwhelm the user. "
-            "Always output a JSON object with 'reply' (your response to the user) and 'nda_fields' (the current known values, leaving unknown fields as null)."
-        )
+        "content": system_instruction
     }
     
     messages = [system_prompt] + [{"role": m.role, "content": m.content} for m in request.messages]
@@ -104,7 +174,8 @@ async def chat_with_ai(request: ChatRequest):
     if not os.environ.get("OPENROUTER_API_KEY"):
         return {
             "reply": "API key not set. Please set OPENROUTER_API_KEY in the environment.",
-            "nda_fields": {}
+            "document_name": request.document_name,
+            "extracted_fields": {}
         }
         
     try:
